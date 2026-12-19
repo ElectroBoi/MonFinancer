@@ -97,6 +97,14 @@
 
     <!-- Add/Edit Transaction -->
     <string name="add_transaction_title">Add Transaction</string>
+    <string name="scan_receipt_title">Scan a receipt</string>
+    <string name="scan_receipt_hint">Fill this form from a photo. Text is read on this phone.</string>
+    <string name="scan_receipt_camera">Camera</string>
+    <string name="scan_receipt_gallery">Gallery</string>
+    <string name="scan_receipt_reading">Reading receipt…</string>
+    <string name="scan_receipt_filled">Filled from the receipt. Check the values before saving.</string>
+    <string name="scan_receipt_no_total">Couldn\'t find the total. Enter the amount by hand.</string>
+    <string name="scan_receipt_failed">Couldn\'t read the receipt. Try a sharper, well-lit photo.</string>
     <string name="edit_transaction_title">Edit Transaction</string>
 
     <!-- Reminders -->

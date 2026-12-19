@@ -10,6 +10,7 @@ import com.myfinancemate.data.local.dao.ReminderDao
 import com.myfinancemate.data.local.dao.SmsNotificationDao
 import com.myfinancemate.data.local.dao.SmsRuleDao
 import com.myfinancemate.data.local.dao.TransactionDao
+import com.myfinancemate.data.ocr.MlKitReceiptScanner
 import com.myfinancemate.data.repository.AccountRepositoryImpl
 import com.myfinancemate.data.repository.CategoryRepositoryImpl
 import com.myfinancemate.data.repository.FixedExpenseConfigRepositoryImpl
@@ -22,6 +23,7 @@ import com.myfinancemate.domain.repository.FixedExpenseConfigRepository
 import com.myfinancemate.domain.repository.ReminderRepository
 import com.myfinancemate.domain.repository.SmsRuleRepository
 import com.myfinancemate.domain.repository.TransactionRepository
+import com.myfinancemate.domain.service.ReceiptScanner
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -93,4 +95,8 @@ object AppModule {
     @Singleton
     fun provideFixedExpenseConfigRepository(dao: FixedExpenseConfigDao): FixedExpenseConfigRepository =
         FixedExpenseConfigRepositoryImpl(dao)
+
+    @Provides
+    @Singleton
+    fun provideReceiptScanner(scanner: MlKitReceiptScanner): ReceiptScanner = scanner
 }

@@ -85,6 +85,14 @@ object AppStrings {
 
     // Add/Edit Transaction
     val add_transaction_title = R.string.add_transaction_title
+    val scan_receipt_title = R.string.scan_receipt_title
+    val scan_receipt_hint = R.string.scan_receipt_hint
+    val scan_receipt_camera = R.string.scan_receipt_camera
+    val scan_receipt_gallery = R.string.scan_receipt_gallery
+    val scan_receipt_reading = R.string.scan_receipt_reading
+    val scan_receipt_filled = R.string.scan_receipt_filled
+    val scan_receipt_no_total = R.string.scan_receipt_no_total
+    val scan_receipt_failed = R.string.scan_receipt_failed
     val edit_transaction_title = R.string.edit_transaction_title
 
     // Reminders

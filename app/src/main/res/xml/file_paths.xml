@@ -3,4 +3,7 @@
     <external-files-path
         name="sms_backups"
         path="sms_backups/" />
+    <cache-path
+        name="receipt_photos"
+        path="receipts/" />
 </paths>

@@ -52,12 +52,28 @@ import com.myfinancemate.presentation.theme.AppStrings
 import com.myfinancemate.data.local.entity.TransactionType
 import com.myfinancemate.presentation.theme.LocalThemeColors
 import com.myfinancemate.presentation.viewmodel.TransactionViewModel
+import com.myfinancemate.presentation.viewmodel.ReceiptScanState
+import com.myfinancemate.presentation.viewmodel.ReceiptScanViewModel
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddTransactionScreen(
     onNavigateBack: () -> Unit,
-    viewModel: TransactionViewModel = hiltViewModel()
+    viewModel: TransactionViewModel = hiltViewModel(),
+    scanViewModel: ReceiptScanViewModel = hiltViewModel()
 ) {
     var amount by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
@@ -70,6 +86,48 @@ fun AddTransactionScreen(
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
     val themeColors = LocalThemeColors.current
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+
+    // ---- Receipt OCR ----
+    val context = LocalContext.current
+    val scanState by scanViewModel.state.collectAsStateWithLifecycle()
+    var scanMessage by remember { mutableStateOf<Int?>(null) }
+    var pendingPhoto by remember { mutableStateOf<File?>(null) }
+    var pendingPhotoUri by remember { mutableStateOf<Uri?>(null) }
+
+    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val file = pendingPhoto
+        val uri = pendingPhotoUri
+        if (saved && file != null && uri != null) scanViewModel.scan(uri, tempFile = file) else file?.delete()
+        pendingPhoto = null
+        pendingPhotoUri = null
+    }
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scanViewModel.scan(uri)
+    }
+
+    LaunchedEffect(scanState) {
+        when (val s = scanState) {
+            is ReceiptScanState.Done -> {
+                val data = s.data
+                type = TransactionType.EXPENSE
+                data.total?.let { total ->
+                    amount = if (total % 1.0 == 0.0) total.toLong().toString() else String.format(Locale.US, "%.2f", total)
+                }
+                data.merchant?.let { name ->
+                    merchant = name
+                    if (description.isBlank()) description = name
+                }
+                data.date?.let { selectedDate = it }
+                scanMessage = if (data.total != null) AppStrings.scan_receipt_filled else AppStrings.scan_receipt_no_total
+                scanViewModel.reset()
+            }
+            is ReceiptScanState.Failed -> {
+                scanMessage = AppStrings.scan_receipt_failed
+                scanViewModel.reset()
+            }
+            else -> Unit
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -89,6 +147,62 @@ fun AddTransactionScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Scan receipt
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = themeColors.cardBackground,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(stringResource(AppStrings.scan_receipt_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = themeColors.onSurface)
+                    Text(stringResource(AppStrings.scan_receipt_hint), style = MaterialTheme.typography.bodySmall, color = themeColors.onSurface.copy(alpha = 0.7f))
+                    val scanning = scanState is ReceiptScanState.Scanning
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                scanMessage = null
+                                val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
+                                val file = File.createTempFile("receipt_", ".jpg", dir)
+                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                pendingPhoto = file
+                                pendingPhotoUri = uri
+                                takePicture.launch(uri)
+                            },
+                            enabled = !scanning,
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(8.dp))
+                            Text(stringResource(AppStrings.scan_receipt_camera))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                scanMessage = null
+                                pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                            enabled = !scanning,
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(8.dp))
+                            Text(stringResource(AppStrings.scan_receipt_gallery))
+                        }
+                    }
+                    if (scanning) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(stringResource(AppStrings.scan_receipt_reading), style = MaterialTheme.typography.bodySmall, color = themeColors.onSurface)
+                    }
+                    scanMessage?.let { msg ->
+                        Text(stringResource(msg), style = MaterialTheme.typography.bodySmall, color = themeColors.onSurface)
+                    }
+                }
+            }
+
             // Type selector
             Text(stringResource(AppStrings.field_type), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = themeColors.onBackground)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
