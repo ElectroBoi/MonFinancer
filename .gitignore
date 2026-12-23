@@ -1,0 +1,42 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+/app/build
+/app/release
+*.apk
+*.aab
+*.jks
+*.keystore
+docs/superpowers/
+.openclaude/
+.kotlin/errors/
+node_modules/
+package.json
+package-lock.json
+
+# temp/build artifacts
+tmp_build/
+*.hprof
+nul
+*.idsig
+*.bak
+*.tmp
+_verify.txt
+__pycache__/
+.superpowers/
+
+# SMS backups — contain real user messages. NEVER commit/push (contains phone numbers, bank alerts, personal data)
+sms_backup_*.xml
+**/sms_backup_*.xml
+*.xml.bak
+
+# stray dirs
+%USERPROFILE%/
+keystore.credentials.local
