@@ -1,9 +1,1 @@
-<?xml version="1.0" encoding="utf-8"?>
-<paths>
-    <external-files-path
-        name="sms_backups"
-        path="sms_backups/" />
-    <cache-path
-        name="receipt_photos"
-        path="receipts/" />
-</paths>
+<paths><cache-path name="receipts" path="receipts/" /></paths>
