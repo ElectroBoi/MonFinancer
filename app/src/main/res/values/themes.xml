@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.MonFinancer" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+    </style>
+    <color name="ground">#F4F5F1</color>
+</resources>

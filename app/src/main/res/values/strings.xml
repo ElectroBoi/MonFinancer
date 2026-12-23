@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">MonFinancer</string>
+    <string name="listener_label">MonFinancer bank alerts</string>
+</resources>
