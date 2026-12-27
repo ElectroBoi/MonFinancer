@@ -2,6 +2,7 @@ package com.monfinancer.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,15 +45,15 @@ fun LocalDate.withYear(): String = format(DAY_YEAR)
 fun LocalTime.clock(): String = format(CLOCK)
 fun YearMonth.long(): String = format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))
 
-val Numbers = TextStyle(fontFeatureSettings = "tnum")
+val Numbers = TextStyle(fontFamily = Eczar, fontFeatureSettings = "tnum")
+val WarningGround = Color(0xFF453E30)
 
 @Composable
-fun Page(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Page(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Header(title, subtitle, onBack)
         content()
     }
 }
@@ -71,19 +72,19 @@ fun Header(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null
 @Composable
 fun Block(color: Color = MaterialTheme.colorScheme.surfaceContainerLow, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val body: @Composable () -> Unit = { Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(10.dp), content = content) }
-    if (onClick == null) Surface(Modifier.fillMaxWidth(), RoundedCornerShape(20.dp), color, content = body)
-    else Surface(onClick, Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = color, content = body)
+    if (onClick == null) Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, color, content = body)
+    else Surface(onClick, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = color, content = body)
 }
 
 @Composable
 fun Heading(text: String, side: @Composable () -> Unit = {}) = Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    Text(text, Modifier.weight(1f).semantics { heading() }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
     side()
 }
 
 @Composable
-fun Quiet(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
-    Text(text, modifier, color = color, fontSize = 13.sp, lineHeight = 18.sp)
+fun Quiet(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant, centered: Boolean = false) =
+    Text(text, modifier, color = color, fontSize = 14.sp, lineHeight = 19.sp, textAlign = if (centered) TextAlign.Center else null)
 
 @Composable
 fun Money(amount: Long, size: Int = 15, color: Color = Color.Unspecified, modifier: Modifier = Modifier) =
@@ -91,13 +92,13 @@ fun Money(amount: Long, size: Int = 15, color: Color = Color.Unspecified, modifi
 
 @Composable
 fun Tag(text: String, good: Boolean) = Text(
-    text, Modifier.background(if (good) MaterialTheme.colorScheme.primaryContainer else extra.warningSoft, RoundedCornerShape(8.dp)).padding(8.dp, 3.dp),
-    color = if (good) MaterialTheme.colorScheme.onPrimaryContainer else extra.onWarningSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
+    text, Modifier.background(if (good) MaterialTheme.colorScheme.primaryContainer else WarningGround, RoundedCornerShape(2.dp)).padding(8.dp, 3.dp),
+    color = if (good) MaterialTheme.colorScheme.onPrimaryContainer else Rally.Yellow, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
 )
 
 @Composable
 fun Bar(fraction: Float, color: Color = MaterialTheme.colorScheme.primary, height: Dp = 6.dp) =
-    Box(Modifier.fillMaxWidth().height(height).clip(CircleShape).background(extra.track)) {
+    Box(Modifier.fillMaxWidth().height(height).clip(CircleShape).background(Rally.Ground)) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).clip(CircleShape).background(color))
     }
 
@@ -118,21 +119,12 @@ fun icon(name: String): Int = when (name) {
 }
 
 @Composable
-fun EntryLine(e: Entry, onClick: () -> Unit) = Surface(onClick, Modifier.fillMaxWidth(), color = Color.Transparent) {
-    Row(Modifier.padding(vertical = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)), Alignment.Center) {
-            Text(e.merchant.filter { it.isLetterOrDigit() }.take(1).uppercase().ifEmpty { "?" }, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(e.merchant, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Quiet("${e.category.label} · " + when (e.source) { Source.MANUAL -> "Added by hand"; Source.NOTIFICATION -> "Bank alert"; Source.RECEIPT -> "Receipt only" })
-        }
-        Text(
-            (if (e.direction == Direction.IN) "+" else "−") + Rupiah.format(e.amount).removePrefix("Rp "), style = Numbers, fontWeight = FontWeight.SemiBold,
-            color = if (e.direction == Direction.IN) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-        )
-    }
-}
+fun EntryLine(e: Entry, last: Boolean = false, showDate: Boolean = true, onClick: () -> Unit) = BarRow(
+    e.category.color, e.merchant,
+    "${e.category.label} · " + when (e.source) { Source.MANUAL -> "Added by hand"; Source.NOTIFICATION -> "Bank alert"; Source.RECEIPT -> "Receipt only" },
+    (if (e.direction == Direction.IN) "+" else "−") + Rupiah.format(e.amount).removePrefix("Rp "),
+    Modifier.clickable(onClick = onClick), last, if (e.direction == Direction.IN) Rally.Mint else Color.White, if (showDate) e.date.short() else null
+)
 
 /** Digits only in [value]; dots are drawn, not stored. */
 @Composable
@@ -174,7 +166,7 @@ fun <T> Choice(label: String, value: T, options: List<T>, name: (T) -> String, m
 @Composable
 fun DateField(label: String, date: LocalDate, modifier: Modifier = Modifier, onPick: (LocalDate) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    OutlinedButton({ open = true }, modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(6.dp)) {
+    SideButton({ open = true }, modifier.fillMaxWidth().height(56.dp)) {
         Text("$label: ${date.withYear()}", Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Start)
     }
     if (open) {
@@ -185,16 +177,16 @@ fun DateField(label: String, date: LocalDate, modifier: Modifier = Modifier, onP
             }
         )
         DatePickerDialog({ open = false }, {
-            TextButton({
+            TextLink({
                 state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
                 open = false
             }) { Text("OK") }
-        }, dismissButton = { TextButton({ open = false }) { Text("Cancel") } }) { DatePicker(state) }
+        }, dismissButton = { TextLink({ open = false }) { Text("Cancel") } }) { DatePicker(state) }
     }
 }
 
 @Composable
 fun Ask(title: String, text: String, yes: String, onYes: () -> Unit, onNo: () -> Unit) = AlertDialog(
-    onNo, { TextButton({ onNo(); onYes() }) { Text(yes, color = MaterialTheme.colorScheme.error) } },
-    dismissButton = { TextButton(onNo) { Text("Cancel") } }, title = { Text(title) }, text = { Text(text) }
+    onNo, { TextLink({ onNo(); onYes() }) { Text(yes, color = MaterialTheme.colorScheme.error) } },
+    dismissButton = { TextLink(onNo) { Text("Cancel") } }, title = { Text(title) }, text = { Text(text) }
 )

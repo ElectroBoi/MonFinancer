@@ -50,7 +50,7 @@ class ScreensTest {
     }
     private fun shown(text: String) = ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     private fun see(text: String) = until("\"$text\" on screen") { shown(text) }
-    private fun tab(name: String) = ui.onNode(hasText(name) and hasClickAction() and isSelectable()).performClick()
+    private fun tab(name: String) = ui.onNode(hasContentDescription(name) and isSelectable()).performClick()
     private fun sample() = runBlocking { SampleData.load(app.store, LocalDateTime.now().withNano(0)) }
 
     @Test fun emptyApp() {
@@ -62,13 +62,13 @@ class ScreensTest {
     }
 
     @Test fun homeAndTransactions() {
-        sample(); see("Safe to spend until payday"); see("About Rp"); shot("1-home")
-        ui.onNodeWithText("Recent").performScrollTo(); ui.onNodeWithText("Add transaction").performScrollTo(); shot("1-home-lower")
-        ui.onNodeWithText("See all").performScrollTo().performClick(); see("Search by name"); shot("1-all")
+        sample(); see("Safe to spend"); see("until payday"); shot("1-home")
+        ui.onNodeWithText("Add transaction").performScrollTo(); shot("1-home-lower")
+        ui.onAllNodesWithText("SEE ALL").onLast().performScrollTo().performClick(); see("Search by name"); shot("1-all")
     }
 
     @Test fun planScreen() {
-        sample(); see("Safe to spend"); tab("Plan"); see("Lowest point"); see("Holt-Winters"); shot("4-plan")
+        sample(); see("Safe to spend"); tab("Plan"); see("The shaded area is the likely range"); see("Holt-Winters"); shot("4-plan")
         ui.onNodeWithText("180 days").performClick(); ui.onNodeWithText("Edit goal").performScrollTo(); shot("4-plan-lower")
         see("Kost Melati"); see("Gaji PT Maju Jaya"); see("Emergency fund")
     }
@@ -91,7 +91,7 @@ class ScreensTest {
         see("Waiting for a bank payment"); see("Kopi Kanan")
     }
 
-    @Test @Config(sdk = [34], qualifiers = "w390dp-h844dp-night-xhdpi") fun darkSettings() {
-        sample(); see("Safe to spend"); shot("6-home-dark"); tab("Settings"); see("Your data stays on this phone"); shot("5-settings-dark")
+    @Test @Config(sdk = [34], qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.3f) fun smallPhoneWithLargeText() {
+        sample(); see("Safe to spend"); shot("6-home-small"); tab("Settings"); see("Your data stays on this phone"); shot("5-settings-small")
     }
 }

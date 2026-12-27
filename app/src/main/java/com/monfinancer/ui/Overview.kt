@@ -27,6 +27,7 @@ data class Overview(
     val balance: Long,
     val safe: SafeToSpend,
     val monthSpent: Long,
+    val spentBy: Map<Category, Long>,
     val monthExpected: Long,
     val monthBudget: Long,
     val budgets: List<BudgetStatus>,
@@ -111,7 +112,7 @@ data class Overview(
 
             return Overview(
                 settings = settings, now = now, entries = entries, balance = balance, safe = safe,
-                monthSpent = monthSpent,
+                monthSpent = monthSpent, spentBy = spentBy.toSortedMap(),
                 monthExpected = monthSpent + spend.daily.take(daysAfterToday).sum().toLong() + billsLeft,
                 monthBudget = records.budgets.sumOf { it.monthly },
                 budgets = records.budgets.map { BudgetStatus(it.category, spentBy[it.category] ?: 0, it.monthly) }.sortedBy { it.category },

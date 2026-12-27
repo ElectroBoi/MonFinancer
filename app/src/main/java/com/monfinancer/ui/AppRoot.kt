@@ -45,9 +45,9 @@ fun AppRoot() {
     }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                Tab.entries.forEach { t -> NavigationBarItem(tab == t, { tab = t; showAll = false }, { Icon(R(t.icon), null) }, label = { Text(t.label, maxLines = 1) }) }
+        topBar = {
+            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                RallyTabs(tab) { tab = it; showAll = false }
             }
         }
     ) { inner ->

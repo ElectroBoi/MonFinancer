@@ -31,7 +31,7 @@ fun ScanScreen(vm: MoneyViewModel, today: LocalDate, onSaved: () -> Unit) {
     }
     val gallery = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> if (uri != null) vm.readReceipt(uri) {} }
 
-    Page("Scan receipt", "Read on this phone, then the photo is deleted") {
+    Page {
         when (val s = state) {
             is ScanState.Reading -> Block {
                 Text("Reading the receipt", fontWeight = FontWeight.SemiBold)
@@ -39,17 +39,17 @@ fun ScanScreen(vm: MoneyViewModel, today: LocalDate, onSaved: () -> Unit) {
             }
             is ScanState.Review -> ReviewReceipt(s, vm, today, onSaved)
             else -> {
-                if (s is ScanState.Failed) Surface(color = extra.warningSoft, shape = MaterialTheme.shapes.large) {
-                    Text(s.message, Modifier.fillMaxWidth().padding(14.dp), color = extra.onWarningSoft)
+                if (s is ScanState.Failed) Surface(color = WarningGround, shape = MaterialTheme.shapes.large) {
+                    Text(s.message, Modifier.fillMaxWidth().padding(14.dp), color = Rally.Yellow)
                 }
                 Block {
                     Heading("Take or choose a photo")
                     Quiet("Lay the receipt flat and fit all of it in the frame. The shop name, date and total should be easy to read.")
-                    Button({
+                    MainButton({
                         try { camera.launch(photoUri) } catch (e: ActivityNotFoundException) { vm.say("No camera app was found.") }
                     }, Modifier.fillMaxWidth().height(50.dp)) { Text("Open camera") }
-                    OutlinedButton({ gallery.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth().height(50.dp)) { Text("Choose from gallery") }
-                    Quiet("Photos you choose from the gallery are left where they are.")
+                    SideButton({ gallery.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth().height(50.dp)) { Text("Choose from gallery") }
+                    Quiet("Photos are read on this phone. One you take here is deleted afterwards; one from the gallery is left where it is.")
                 }
             }
         }
@@ -81,9 +81,9 @@ private fun ReviewReceipt(s: ScanState.Review, vm: MoneyViewModel, today: LocalD
         DateField("Date", date) { date = it }
         Choice("Category", category, Category.spending, { it.label }) { category = it }
         f.cardLast4?.let { Quiet("Paid with card ending $it") }
-        Button({
+        MainButton({
             vm.saveReceipt(total.amount(), merchant.trim(), category, date, f.time.takeIf { date == f.date?.value }, f.cardLast4, onSaved)
         }, Modifier.fillMaxWidth().height(50.dp), enabled = total.amount() > 0 && merchant.isNotBlank()) { Text("Save and find bank payment") }
-        TextButton({ vm.scan.value = ScanState.Ready }, Modifier.fillMaxWidth()) { Text("Discard and scan again") }
+        TextLink({ vm.scan.value = ScanState.Ready }, Modifier.fillMaxWidth()) { Text("Discard and scan again") }
     }
 }

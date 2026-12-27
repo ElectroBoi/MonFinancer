@@ -13,19 +13,19 @@ import com.monfinancer.data.ReceiptRow
 import java.util.Locale
 
 @Composable
-fun SyncScreen(o: Overview, vm: MoneyViewModel, go: (Tab) -> Unit, showDone: (String, String, () -> Unit) -> Unit) = Page("Receipts and bank", "Each receipt is paired with one bank payment") {
+fun SyncScreen(o: Overview, vm: MoneyViewModel, go: (Tab) -> Unit, showDone: (String, String, () -> Unit) -> Unit) = Page {
     var deleting by remember { mutableStateOf<ReceiptRow?>(null) }
 
     if (!o.settings.readAlerts) Block {
         Text("Bank alerts are off", fontWeight = FontWeight.SemiBold)
         Quiet("Receipts are compared only with transactions you add by hand.")
-        OutlinedButton({ go(Tab.SETTINGS) }) { Text("Open settings") }
+        SideButton({ go(Tab.SETTINGS) }) { Text("Open settings") }
     }
 
     if (o.toReview.isEmpty() && o.waiting.isEmpty()) Block {
         Text(if (o.linked.isEmpty()) "No receipts yet" else "All receipts are matched", fontWeight = FontWeight.SemiBold)
         if (o.linked.isEmpty()) Quiet("Scan one and it will be compared with your bank payments.")
-        Button({ go(Tab.SCAN) }) { Text("Scan receipt") }
+        MainButton({ go(Tab.SCAN) }) { Text("Scan receipt") }
     }
 
     o.toReview.forEach { pair ->
@@ -40,14 +40,14 @@ fun SyncScreen(o: Overview, vm: MoneyViewModel, go: (Tab) -> Unit, showDone: (St
                 Side("Receipt", r.merchant, r.total, r.date.short() + (r.time?.let { " · ${it.clock()}" } ?: ""), r.cardLast4, Modifier.weight(1f))
                 Side(if (p.source == Source.NOTIFICATION) "Bank" else "Added by hand", p.merchant.ifBlank { "No name given" }, p.amount, "${p.at.toLocalDate().short()} · ${p.at.toLocalTime().clock()}", p.cardLast4, Modifier.weight(1f))
             }
-            if (pair.score.difference > 0) Quiet("The bank charged ${Rupiah.format(pair.score.difference)} more. This may be a card or service fee.", color = extra.warning)
+            if (pair.score.difference > 0) Quiet("The bank charged ${Rupiah.format(pair.score.difference)} more. This may be a card or service fee.", color = Rally.Amber)
             Signal("Amount", pair.score.amount); Signal("Time", pair.score.time); Signal("Name", pair.score.merchant); Signal("Card", pair.score.card)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton({
+                SideButton({
                     vm.act { reject(pair.receipt.id, pair.payment.id) }
                     showDone("Kept apart.", "Undo") { vm.act { undoReject(pair.receipt.id, pair.payment.id) } }
                 }, Modifier.weight(1f)) { Text("Not a match") }
-                Button({ vm.act("Linked.") { link(pair.receipt.id, pair.payment.id) } }, Modifier.weight(1f)) { Text("Link them") }
+                MainButton({ vm.act("Linked.") { link(pair.receipt.id, pair.payment.id) } }, Modifier.weight(1f)) { Text("Link them") }
             }
         }
     }
@@ -61,8 +61,8 @@ fun SyncScreen(o: Overview, vm: MoneyViewModel, go: (Tab) -> Unit, showDone: (St
                     Money(r.total)
                 }
                 Row {
-                    TextButton({ vm.act("Marked as cash.") { setCash(r.id, true) } }, contentPadding = PaddingValues(end = 12.dp)) { Text("I paid cash") }
-                    TextButton({ deleting = r }) { Text("Delete") }
+                    TextLink({ vm.act("Marked as cash.") { setCash(r.id, true) } }, contentPadding = PaddingValues(end = 12.dp)) { Text("I paid cash") }
+                    TextLink({ deleting = r }) { Text("Delete") }
                 }
             }
         }
@@ -73,7 +73,7 @@ fun SyncScreen(o: Overview, vm: MoneyViewModel, go: (Tab) -> Unit, showDone: (St
         o.linked.take(20).forEach { l ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(l.payment.merchant, fontWeight = FontWeight.Medium); Quiet("${l.receipt.date.short()} · ${Rupiah.format(l.payment.amount)}") }
-                TextButton({ vm.act("Separated.") { unlink(l.receipt.id) } }) { Text("Separate") }
+                TextLink({ vm.act("Separated.") { unlink(l.receipt.id) } }) { Text("Separate") }
             }
         }
     }

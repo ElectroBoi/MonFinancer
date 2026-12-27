@@ -26,6 +26,10 @@ Amounts are in rupiah. Receipts and alerts are understood in Indonesian and Engl
 
 The calculations are in `core`, a plain Kotlin module with no Android code. The app itself is in `app`.
 
+## Design
+
+The interface is based on [Rally](https://github.com/android/codelab-android-compose/tree/main/NavigationCodelab), Google's open-source design for a personal finance app, adapted to Material 3 and to this app's screens. Like Rally, it is always dark. Sources and licences are in [`licenses`](licenses).
+
 ## Privacy
 
 The app has no internet permission. ML Kit's library requests it, and the manifest removes it. Data is left out of Android backups. ML Kit is closed-source software from Google.

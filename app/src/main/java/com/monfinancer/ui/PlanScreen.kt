@@ -25,7 +25,7 @@ import com.monfinancer.core.*
 import com.monfinancer.data.GoalRow
 
 @Composable
-fun PlanScreen(o: Overview, vm: MoneyViewModel, onSetUp: () -> Unit) = Page("Plan", "Worked out on this phone from your own records") {
+fun PlanScreen(o: Overview, vm: MoneyViewModel, onSetUp: () -> Unit) = Page {
     var days by rememberSaveable { mutableIntStateOf(90) }
     var editBudgets by rememberSaveable { mutableStateOf(false) }
     var goal by remember { mutableStateOf<GoalRow?>(null) }
@@ -35,7 +35,7 @@ fun PlanScreen(o: Overview, vm: MoneyViewModel, onSetUp: () -> Unit) = Page("Pla
         Heading("Balance forecast")
         if (!o.settings.isSetUp) {
             Quiet("Enter your current balance to see where it is heading.")
-            Button(onSetUp) { Text("Set up") }
+            MainButton(onSetUp) { Text("Set up") }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 90, 180).forEach { n -> FilterChip(days == n, { days = n }, { Text("$n days") }) }
@@ -43,44 +43,50 @@ fun PlanScreen(o: Overview, vm: MoneyViewModel, onSetUp: () -> Unit) = Page("Pla
             BalanceChart(o.forecast.take(days + 1))
             val lowest = o.forecast.take(days + 1).minBy { it.expected }
             val negative = lowest.expected < 0
-            Surface(color = if (negative) extra.warningSoft else MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+            Surface(color = if (negative) WarningGround else MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
                 Text(
                     if (negative) "Your balance may run out: ${about(lowest.expected)} around ${lowest.date.short()}."
                     else "Lowest point: ${about(lowest.expected)} around ${lowest.date.short()}.",
-                    Modifier.fillMaxWidth().padding(12.dp, 10.dp), fontSize = 14.sp, color = if (negative) extra.onWarningSoft else MaterialTheme.colorScheme.onPrimaryContainer
+                    Modifier.fillMaxWidth().padding(12.dp, 10.dp), fontSize = 14.sp, color = if (negative) Rally.Yellow else MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
             Quiet("The shaded area is the likely range. Everyday spending is estimated with: ${o.forecastMethod}.")
         }
     }
 
+    if (o.budgets.isNotEmpty()) {
+        val spent = o.budgets.sumOf { it.spent }
+        Ring(o.budgets.map { Slice(it.spent, it.category.color) } + Slice(o.budgets.sumOf { (it.limit - it.spent).coerceAtLeast(0) }, Rally.Raised)) {
+            Text(if (spent > o.monthBudget) "Over budget by" else "Left in budgets", style = MaterialTheme.typography.titleSmall)
+            BigMoney(kotlin.math.abs(o.monthBudget - spent))
+            Quiet("${Rupiah.format(spent)} spent of ${Rupiah.format(o.monthBudget)}", centered = true)
+        }
+    }
     Block {
-        Heading("Monthly budgets") { TextButton({ editBudgets = true }) { Text(if (o.budgets.isEmpty()) "Set" else "Edit") } }
+        Heading("Monthly budgets") { TextLink({ editBudgets = true }) { Text(if (o.budgets.isEmpty()) "Set" else "Edit") } }
         if (o.budgets.isEmpty()) {
             Quiet(if (o.suggestedBudgets.isEmpty()) "Set a limit for the categories you want to watch." else "Start from suggestions based on your usual months and income.")
         }
-        o.budgets.forEach { BudgetLine(it) }
+        Column { o.budgets.forEachIndexed { i, b -> BudgetLine(b, i == o.budgets.lastIndex) } }
     }
 
     Block {
         Heading("Repeating payments")
         if (o.recurring.isEmpty()) Quiet("Bills, subscriptions and salary appear here after they repeat three times.")
-        o.recurring.forEach { r ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(r.name, fontWeight = FontWeight.Medium)
-                    Quiet((if (r.isMonthly) "Monthly" else "Every ${r.everyDays} days") + " · seen ${r.times} times")
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text((if (r.direction == Direction.IN) "+" else "−") + Rupiah.format(r.amount).removePrefix("Rp "), style = Numbers, fontWeight = FontWeight.SemiBold)
-                    Quiet("Next ${r.nextDue.short()}")
-                }
+        Column {
+            o.recurring.forEachIndexed { i, r ->
+                val incoming = r.direction == Direction.IN
+                BarRow(
+                    if (incoming) Rally.Mint else Rally.Bills[i % 4], r.name, (if (r.isMonthly) "Monthly" else "Every ${r.everyDays} days") + " · seen ${r.times} times",
+                    (if (incoming) "+" else "−") + Rupiah.format(r.amount).removePrefix("Rp "), last = i == o.recurring.lastIndex,
+                    amountColor = if (incoming) Rally.Mint else Color.White, under = "Next ${r.nextDue.short()}"
+                )
             }
         }
     }
 
     Block {
-        Heading("Goals") { TextButton({ goal = GoalRow(name = "", target = 0, saved = 0, monthly = 0) }) { Text("New goal") } }
+        Heading("Goals") { TextLink({ goal = GoalRow(name = "", target = 0, saved = 0, monthly = 0) }) { Text("New goal") } }
         if (o.goals.isEmpty()) Quiet("Saving for something? Add a goal to see when you will reach it.")
         o.goals.forEach { GoalCard(it, o, onEdit = { goal = it.row }, onAdd = { adding = it.row }) }
     }
@@ -112,12 +118,12 @@ private fun GoalCard(g: GoalStatus, o: Overview, onEdit: () -> Unit, onAdd: () -
         val extraCost = monthly - g.row.monthly
         if (extraCost > 0) {
             val spare = o.safe.left
-            Quiet(if (extraCost <= spare) "Fits what is left before payday." else "More than what is left before payday (${Rupiah.format(o.safe.amount)}).", color = if (extraCost <= spare) MaterialTheme.colorScheme.primary else extra.warning)
+            Quiet(if (extraCost <= spare) "Fits what is left before payday." else "More than what is left before payday (${Rupiah.format(o.safe.amount)}).", color = if (extraCost <= spare) MaterialTheme.colorScheme.primary else Rally.Amber)
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (plan.monthsLeft != 0) Button(onAdd) { Text("Add money") }
-        OutlinedButton(onEdit) { Text("Edit goal") }
+        if (plan.monthsLeft != 0) MainButton(onAdd) { Text("Add money") }
+        SideButton(onEdit) { Text("Edit goal") }
     }
 }
 
@@ -126,18 +132,18 @@ private fun BalanceChart(points: List<BalancePoint>) {
     var chosen by remember(points) { mutableStateOf<Int?>(null) }
     val line = MaterialTheme.colorScheme.primary
     val band = line.copy(alpha = 0.18f)
-    val grid = MaterialTheme.colorScheme.outlineVariant
-    val warn = extra.warning
+    val grid = Color.White.copy(alpha = 0.28f)
+    val warn = Rally.Amber
     val top = maxOf(points.maxOf { it.high }, 1L).toFloat()
     val bottom = minOf(points.minOf { it.low }, 0L).toFloat()
     val low = points.indices.minBy { points[it].expected }
     val shown = chosen?.let { points[it] }
     Text(
-        shown?.let { "${it.date.short()}: about ${about(it.expected)}" } ?: "Touch the chart to see a day", fontSize = 13.sp, style = Numbers,
+        shown?.let { "${it.date.short()}: about ${about(it.expected)}" } ?: "Touch the chart to see a day", fontSize = 14.sp, style = if (shown == null) LocalTextStyle.current else Numbers,
         fontWeight = if (shown == null) FontWeight.Normal else FontWeight.SemiBold, color = if (shown == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
     )
     Canvas(
-        Modifier.fillMaxWidth().height(170.dp).semantics {
+        Modifier.fillMaxWidth().height(200.dp).semantics {
             contentDescription = "Balance forecast from ${about(points.first().expected)} today to ${about(points.last().expected)} on ${points.last().date.short()}"
         }.pointerInput(points) {
             fun pick(x: Float) { chosen = Math.round(x / size.width * points.lastIndex).coerceIn(0, points.lastIndex) }
@@ -149,8 +155,13 @@ private fun BalanceChart(points: List<BalancePoint>) {
         }
     ) {
         fun x(i: Int) = size.width * i / points.lastIndex
-        fun y(v: Long) = 6f + (size.height - 12f) * (1 - (v - bottom) / (top - bottom))
+        fun y(v: Long) = 6f + (size.height - 6f - 28.dp.toPx()) * (1 - (v - bottom) / (top - bottom))
         drawLine(grid, Offset(0f, y(0)), Offset(size.width, y(0)), 1.dp.toPx())
+        // Ruler: a short mark each week, a tall one where a month begins.
+        points.forEachIndexed { i, p ->
+            val tall = p.date.dayOfMonth == 1
+            if (tall || i % 7 == 0) drawLine(grid, Offset(x(i), size.height), Offset(x(i), size.height - (if (tall) 22 else 9).dp.toPx()), 1.dp.toPx())
+        }
         drawPath(Path().apply {
             points.forEachIndexed { i, p -> if (i == 0) moveTo(x(i), y(p.high)) else lineTo(x(i), y(p.high)) }
             points.indices.reversed().forEach { lineTo(x(it), y(points[it].low)) }
@@ -163,7 +174,7 @@ private fun BalanceChart(points: List<BalancePoint>) {
             drawCircle(line, 4.5.dp.toPx(), Offset(x(it), y(points[it].expected)))
         }
     }
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Quiet("Today"); Quiet("Line at the base is Rp 0"); Quiet(points.last().date.short()) }
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Quiet("Today"); Quiet("Flat line is Rp 0"); Quiet(points.last().date.short()) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -175,12 +186,12 @@ private fun BudgetSheet(o: Overview, vm: MoneyViewModel, onClose: () -> Unit) {
     ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 20.dp).imePadding(), Arrangement.spacedBy(8.dp)) {
             Heading("Monthly budgets") {
-                if (o.suggestedBudgets.isNotEmpty()) TextButton({ o.suggestedBudgets.forEach { (c, v) -> values[c] = v.digits() } }) { Text("Use suggestions") }
+                if (o.suggestedBudgets.isNotEmpty()) TextLink({ o.suggestedBudgets.forEach { (c, v) -> values[c] = v.digits() } }) { Text("Use suggestions") }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
                 Category.spending.forEach { c -> MoneyField(c.label, values[c].orEmpty(), { values[c] = it }) }
             }
-            Button({
+            MainButton({
                 val all = Category.spending.associateWith { values[it].orEmpty().amount() }
                 vm.act("Budgets saved.") { setBudgets(all) }; onClose()
             }, Modifier.fillMaxWidth().height(50.dp)) { Text("Save") }
@@ -203,11 +214,11 @@ private fun GoalSheet(row: GoalRow, vm: MoneyViewModel, onClose: () -> Unit) {
             MoneyField("Target", target, { target = it })
             MoneyField("Saved so far", saved, { saved = it })
             MoneyField("Put aside each month", monthly, { monthly = it }, help = "Held back from what is safe to spend")
-            Button({
+            MainButton({
                 vm.act("Goal saved.") { dao.upsert(row.copy(name = name.trim(), target = target.amount(), saved = saved.amount(), monthly = monthly.amount())) }
                 onClose()
             }, Modifier.fillMaxWidth().height(50.dp), enabled = name.isNotBlank() && target.amount() > 0) { Text("Save") }
-            if (row.id != 0L) TextButton({ vm.act("Goal deleted.") { dao.deleteGoal(row.id) }; onClose() }, Modifier.fillMaxWidth()) {
+            if (row.id != 0L) TextLink({ vm.act("Goal deleted.") { dao.deleteGoal(row.id) }; onClose() }, Modifier.fillMaxWidth()) {
                 Text("Delete goal", color = MaterialTheme.colorScheme.error)
             }
         }
@@ -219,8 +230,8 @@ private fun AddToGoal(row: GoalRow, o: Overview, vm: MoneyViewModel, onClose: ()
     var amount by remember { mutableStateOf(row.monthly.digits()) }
     var record by remember { mutableStateOf(!o.settings.readAlerts) }
     AlertDialog(
-        onClose, { TextButton({ vm.act("Added to ${row.name}.") { addToGoal(row.id, amount.amount(), vm.timeFor(java.time.LocalDate.now(), null), record) }; onClose() }, enabled = amount.amount() > 0) { Text("Add") } },
-        dismissButton = { TextButton(onClose) { Text("Cancel") } }, title = { Text("Add to ${row.name}") },
+        onClose, { TextLink({ vm.act("Added to ${row.name}.") { addToGoal(row.id, amount.amount(), vm.timeFor(java.time.LocalDate.now(), null), record) }; onClose() }, enabled = amount.amount() > 0) { Text("Add") } },
+        dismissButton = { TextLink(onClose) { Text("Cancel") } }, title = { Text("Add to ${row.name}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 MoneyField("Amount", amount, { amount = it })

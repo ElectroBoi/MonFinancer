@@ -32,7 +32,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
 @Composable
-fun SettingsScreen(o: Overview, vm: MoneyViewModel, onSetUp: () -> Unit) = Page("Settings") {
+fun SettingsScreen(o: Overview, vm: MoneyViewModel, onSetUp: () -> Unit) = Page {
     val context = LocalContext.current
     val s = o.settings
     fun allowed() = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
@@ -49,13 +49,13 @@ fun SettingsScreen(o: Overview, vm: MoneyViewModel, onSetUp: () -> Unit) = Page(
     Block {
         Toggle("Read bank alerts", "Turns payment notifications into transactions. The alert text is not kept.", s.readAlerts, vm::setReadAlerts)
         if (s.readAlerts) {
-            if (!allowed) Surface(color = extra.warningSoft, shape = MaterialTheme.shapes.medium) {
+            if (!allowed) Surface(color = WarningGround, shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), Arrangement.spacedBy(8.dp)) {
-                    Text("Android needs your permission", fontWeight = FontWeight.SemiBold, color = extra.onWarningSoft)
-                    Quiet("Turn on MonFinancer in the list that opens. If it is greyed out, open the app's info page, tap the three dots and choose \"Allow restricted settings\", then try again.", color = extra.onWarningSoft)
+                    Text("Android needs your permission", fontWeight = FontWeight.SemiBold, color = Rally.Yellow)
+                    Quiet("Turn on MonFinancer in the list that opens. If it is greyed out, open the app's info page, tap the three dots and choose \"Allow restricted settings\", then try again.", color = Rally.Yellow)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button({ openListenerSettings(context) }) { Text("Give access") }
-                        TextButton({ context.startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }) { Text("App info") }
+                        MainButton({ openListenerSettings(context) }) { Text("Give access") }
+                        TextLink({ context.startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }) { Text("App info") }
                     }
                 }
             }
@@ -65,7 +65,7 @@ fun SettingsScreen(o: Overview, vm: MoneyViewModel, onSetUp: () -> Unit) = Page(
                     Text("Apps to read", fontWeight = FontWeight.Medium)
                     Quiet(when (s.alertApps.size) { 0 -> "None chosen, so nothing is read yet"; 1 -> "1 app. All others are ignored"; else -> "${s.alertApps.size} apps. All others are ignored" })
                 }
-                TextButton({ pickApps = true }) { Text("Choose") }
+                TextLink({ pickApps = true }) { Text("Choose") }
             }
         } else Quiet("Off: Android sends no notifications to this app. Scanning and adding by hand still work.")
     }
@@ -75,7 +75,7 @@ fun SettingsScreen(o: Overview, vm: MoneyViewModel, onSetUp: () -> Unit) = Page(
     }
 
     Block {
-        Heading("Balance and payday") { TextButton(onSetUp) { Text(if (s.isSetUp) "Edit" else "Set up") } }
+        Heading("Balance and payday") { TextLink(onSetUp) { Text(if (s.isSetUp) "Edit" else "Set up") } }
         if (s.isSetUp) Quiet("Balance ${Rupiah.format(o.balance)}\nMonthly income ${Rupiah.format(s.income)}\nPayday on day ${s.payday}\nSafety buffer ${Rupiah.format(s.buffer)}")
     }
 
@@ -85,13 +85,13 @@ fun SettingsScreen(o: Overview, vm: MoneyViewModel, onSetUp: () -> Unit) = Page(
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton({
+        SideButton({
             try { export.launch("monfinancer-${o.today}.csv") } catch (e: ActivityNotFoundException) { vm.say("No app can save files on this phone.") }
         }, Modifier.weight(1f)) { Text("Export CSV") }
-        OutlinedButton({ erase = true }, Modifier.weight(1f)) { Text("Erase all data", color = MaterialTheme.colorScheme.error) }
+        SideButton({ erase = true }, Modifier.weight(1f)) { Text("Erase all data", color = MaterialTheme.colorScheme.error) }
     }
-    if (BuildConfig.DEBUG) TextButton({ sample = true }, Modifier.fillMaxWidth()) { Text("Test build: load sample data") }
-    Quiet("Version ${BuildConfig.VERSION_NAME}")
+    if (BuildConfig.DEBUG) TextLink({ sample = true }, Modifier.fillMaxWidth()) { Text("Test build: load sample data") }
+    Quiet("Version ${BuildConfig.VERSION_NAME} · Design based on Rally by the Android Open Source Project (Apache 2.0). Fonts: Eczar (SIL OFL 1.1) and Roboto Condensed (Apache 2.0).")
 
     if (pickApps) AppPicker(s.alertApps, { pickApps = false }) { chosen -> vm.changeSettings { it.copy(alertApps = chosen) } }
     if (erase) Ask("Erase all data?", "This deletes every transaction, receipt, budget, goal and setting. It cannot be undone.", "Erase", {
@@ -136,7 +136,7 @@ private fun AppPicker(chosen: Set<String>, onClose: () -> Unit, onChange: (Set<S
     var search by remember { mutableStateOf("") }
     ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
-            Heading("Apps to read") { TextButton(onClose) { Text("Done") } }
+            Heading("Apps to read") { TextLink(onClose) { Text("Done") } }
             Quiet("Choose only your bank and e-wallet apps. Likely ones are listed first.")
             OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Search") }, singleLine = true)
             val list = apps
@@ -168,7 +168,7 @@ fun SetUpSheet(o: Overview, vm: MoneyViewModel, onClose: () -> Unit) {
             MoneyField("Monthly income", income, { income = it }, help = "Used until your salary is recognised")
             Choice("Payday", payday, (1..31).toList(), { if (it == 31) "Last day of the month" else "Day $it" }) { payday = it }
             MoneyField("Safety buffer", buffer, { buffer = it }, help = "Never counted as safe to spend")
-            Button({
+            MainButton({
                 val amount = balance.amount()
                 vm.changeSettings {
                     // Leaving the figure alone must not reset the starting point.
